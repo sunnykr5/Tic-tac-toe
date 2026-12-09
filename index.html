@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Tic Tac Toe • Collector's Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+/* ============================================================
+   TIC TAC TOE • COLLECTOR'S EDITION
+   Ultra-premium 3D board game — Three.js + WebGL
+   Single-file build: styles, markup, and game modules below.
+   ============================================================ */
+
+:root {
+  --gold: #d4af37;
+  --gold-light: #f3e5ab;
+  --gold-deep: #8a6d1f;
+  --ink: #0c0b09;
+  --ivory: #f5efe3;
+  --glass: rgba(20, 18, 14, 0.55);
+  --glass-border: rgba(212, 175, 55, 0.35);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: radial-gradient(1200px 800px at 50% 30%, #1a1712 0%, #0c0b09 60%, #060504 100%);
+  font-family: 'Jost', 'Segoe UI', sans-serif;
+  color: var(--ivory);
+  user-select: none;
+}
+
+#stage { position: fixed; inset: 0; display: block; }
+
+/* ---------- shared overlay plumbing ---------- */
+.overlay {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 50;
+  background: radial-gradient(900px 600px at 50% 40%, rgba(12,10,7,.25), rgba(6,5,4,.78));
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  opacity: 0; pointer-events: none;
+  transition: opacity .55s ease;
+}
+.overlay.show { opacity: 1; pointer-events: auto; }
+
+/* ---------- home / menu ---------- */
+#menu .panel {
+  text-align: center;
+  padding: 52px 64px 44px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: linear-gradient(160deg, rgba(24,21,15,.72), rgba(12,10,7,.82));
+  box-shadow:
+    0 40px 90px rgba(0,0,0,.6),
+    inset 0 1px 0 rgba(243,229,171,.18);
+  max-width: min(92vw, 560px);
+  animation: panelIn .8s cubic-bezier(.2,.9,.25,1) both;
+}
+@keyframes panelIn { from { transform: translateY(26px) scale(.97); opacity: 0; } }
+
+.eyebrow {
+  font-family: 'Jost', sans-serif;
+  font-size: 11px; letter-spacing: .55em; text-transform: uppercase;
+  color: var(--gold-light);
+  opacity: .85;
+  margin-bottom: 14px;
+}
+h1.title {
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 600;
+  font-size: clamp(34px, 6vw, 58px);
+  letter-spacing: .06em;
+  line-height: 1.1;
+  background: linear-gradient(180deg, #fdf6dd 0%, var(--gold) 45%, #7a5f1d 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 1px 0 rgba(0,0,0,.4);
+  margin-bottom: 6px;
+}
+.title-rule {
+  width: 180px; height: 1px; margin: 18px auto 30px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+.subtitle {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 17px; color: rgba(245,239,227,.66);
+  margin-bottom: 34px;
+}
+
+.mode-label {
+  font-size: 10px; letter-spacing: .4em; text-transform: uppercase;
+  color: rgba(243,229,171,.6); margin-bottom: 12px;
+}
+.modes { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+
+.mode-btn {
+  flex: 1 1 180px;
+  padding: 16px 18px 14px;
+  border: 1px solid rgba(212,175,55,.28);
+  border-radius: 4px;
+  background: rgba(18,15,11,.6);
+  color: var(--ivory);
+  cursor: pointer;
+  transition: all .3s ease;
+  position: relative; overflow: hidden;
+  font-family: 'Jost', sans-serif;
+}
+.mode-btn::after { /* gold sheen sweep */
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(243,229,171,.22) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform .6s ease;
+}
+.mode-btn:hover::after, .mode-btn.sel::after { transform: translateX(120%); }
+.mode-btn .mode-name {
+  font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 600;
+  letter-spacing: .04em; display: block; margin-bottom: 3px;
+}
+.mode-btn .mode-desc { font-size: 11.5px; color: rgba(245,239,227,.5); letter-spacing: .05em; }
+.mode-btn.sel {
+  border-color: var(--gold);
+  background: rgba(212,175,55,.12);
+  box-shadow: 0 0 26px rgba(212,175,55,.22), inset 0 0 18px rgba(212,175,55,.10);
+}
+.mode-btn.sel .mode-name { color: var(--gold-light); }
+
+/* difficulty pills */
+#diffRow { margin: 18px 0 30px; display: none; }
+#diffRow.visible { display: block; }
+.pills { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.pill {
+  padding: 8px 22px; border-radius: 999px; font-size: 12px; letter-spacing: .22em;
+  text-transform: uppercase; border: 1px solid rgba(212,175,55,.3);
+  background: transparent; color: rgba(245,239,227,.7);
+  cursor: pointer; transition: all .25s ease; font-family: 'Jost',sans-serif;
+}
+.pill.sel, .pill:hover {
+  border-color: var(--gold); color: var(--gold-light);
+  background: rgba(212,175,55,.14);
+  box-shadow: 0 0 18px rgba(212,175,55,.18);
+}
+
+.cta {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 21px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase;
+  padding: 15px 54px;
+  color: #141005;
+  background: linear-gradient(175deg, #f7e8b0 0%, var(--gold) 40%, #9a7a24 100%);
+  border: none; border-radius: 3px; cursor: pointer;
+  position: relative; overflow: hidden;
+  box-shadow: 0 12px 34px rgba(212,175,55,.32), inset 0 1px 0 rgba(255,255,255,.55);
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.cta:hover { transform: translateY(-2px); box-shadow: 0 18px 44px rgba(212,175,55,.5), inset 0 1px 0 rgba(255,255,255,.6); }
+.cta:active { transform: translateY(0); }
+.cta::after { /* foil sweep */
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.5) 50%, transparent 65%);
+  transform: translateX(-130%); transition: transform .7s ease;
+}
+.cta:hover::after { transform: translateX(130%); }
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed; inset: 0; z-index: 20; pointer-events: none;
+  opacity: 0; transition: opacity .6s ease;
+}
+#hud.show { opacity: 1; }
+
+.hud-top {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 26px;
+  padding: 10px 26px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(243,229,171,.12);
+  pointer-events: auto;
+  max-width: 94vw;
+}
+#turnPreview { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none;
+  border: 1px solid rgba(212,175,55,.45); background: rgba(0,0,0,.35); }
+.turn-block { display: flex; flex-direction: column; }
+#turnLabel {
+  font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 600;
+  color: var(--gold-light); letter-spacing: .05em; line-height: 1.15;
+}
+.turn-sub { font-size: 10px; letter-spacing: .32em; text-transform: uppercase; color: rgba(245,239,227,.5); }
+
+.scores { display: flex; gap: 22px; align-items: center; }
+.score { text-align: center; min-width: 52px; }
+.score .s-name { font-size: 9.5px; letter-spacing: .28em; text-transform: uppercase; color: rgba(245,239,227,.55); margin-bottom: 2px; }
+.score .s-val {
+  font-family: 'Cormorant Garamond', serif; font-size: 25px; font-weight: 700; color: var(--gold);
+  text-shadow: 0 0 14px rgba(212,175,55,.35); line-height: 1;
+}
+.score.active .s-name { color: var(--gold-light); }
+
+.hud-btns { display: flex; gap: 8px; align-items: center; }
+.icon-btn {
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 1px solid rgba(212,175,55,.35); background: rgba(212,175,55,.08);
+  color: var(--gold-light); cursor: pointer; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; transition: all .25s ease; font-family: 'Jost', sans-serif;
+}
+.icon-btn:hover { background: rgba(212,175,55,.22); box-shadow: 0 0 16px rgba(212,175,55,.3); }
+.icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.text-btn {
+  height: 38px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid rgba(212,175,55,.35); background: rgba(212,175,55,.08);
+  color: var(--gold-light); font-family: 'Jost',sans-serif; font-size: 11px;
+  letter-spacing: .25em; text-transform: uppercase; cursor: pointer;
+  transition: all .25s ease; pointer-events: auto;
+}
+.text-btn:hover { background: rgba(212,175,55,.22); box-shadow: 0 0 16px rgba(212,175,55,.3); }
+
+/* mobile HUD: shrink to essentials */
+@media (max-width: 640px) {
+  .hud-top { gap: 14px; padding: 8px 14px; top: 12px; }
+  .score .s-val { font-size: 20px; }
+  .turn-block { display: none; }
+  #turnPreview { width: 36px; height: 36px; }
+}
+
+/* turn banner flash */
+#turnFlash {
+  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%);
+  font-family: 'Cormorant Garamond', serif; font-size: 22px; letter-spacing: .3em;
+  text-transform: uppercase; color: var(--gold-light);
+  opacity: 0; transition: opacity .4s ease; text-shadow: 0 0 24px rgba(212,175,55,.6);
+  white-space: nowrap; pointer-events: none;
+}
+#turnFlash.show { opacity: .9; }
+
+/* ---------- game over ---------- */
+#gameover .panel {
+  text-align: center; padding: 54px 72px 46px;
+  border: 1px solid var(--glass-border); border-radius: 6px;
+  background: linear-gradient(165deg, rgba(26,22,14,.8), rgba(10,9,6,.88));
+  box-shadow: 0 50px 110px rgba(0,0,0,.7), inset 0 1px 0 rgba(243,229,171,.2);
+  max-width: min(92vw, 520px);
+  animation: panelIn .7s cubic-bezier(.2,.9,.25,1) both;
+}
+#verdict {
+  font-family: 'Cormorant Garamond', serif; font-weight: 700;
+  font-size: clamp(44px, 9vw, 74px); letter-spacing: .18em;
+  background: linear-gradient(180deg, #fff7dd 0%, var(--gold) 40%, #8a6d1f 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 26px rgba(212,175,55,.45));
+  margin-bottom: 4px;
+  animation: verdictIn 1s cubic-bezier(.16,1,.3,1) both .15s;
+}
+@keyframes verdictIn { from { letter-spacing: .6em; opacity: 0; filter: blur(8px); } }
+#verdictSub {
+  font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 18px;
+  color: rgba(245,239,227,.7); margin-bottom: 26px;
+}
+#winStats {
+  display: flex; justify-content: center; gap: 34px; margin-bottom: 34px;
+  padding: 16px 10px; border-top: 1px solid rgba(212,175,55,.25); border-bottom: 1px solid rgba(212,175,55,.25);
+}
+#winStats .ws .n { font-family: 'Cormorant Garamond',serif; font-size: 26px; font-weight: 700; color: var(--gold-light); }
+#winStats .ws .l { font-size: 9.5px; letter-spacing: .3em; text-transform: uppercase; color: rgba(245,239,227,.5); margin-top: 3px; }
+#gameover .row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.ghost-btn {
+  padding: 13px 34px; background: transparent; border: 1px solid rgba(212,175,55,.45);
+  border-radius: 3px; color: var(--gold-light); cursor: pointer;
+  font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 600;
+  letter-spacing: .24em; text-transform: uppercase; transition: all .3s ease;
+}
+.ghost-btn:hover { background: rgba(212,175,55,.14); box-shadow: 0 0 20px rgba(212,175,55,.25); }
+
+/* toast (draw, invalid, etc.) */
+#toast {
+  position: fixed; top: 84px; left: 50%; transform: translate(-50%, -8px);
+  padding: 9px 26px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  font-family: 'Cormorant Garamond', serif; font-size: 16px; color: var(--gold-light);
+  opacity: 0; transition: all .4s ease; z-index: 60; pointer-events: none; backdrop-filter: blur(10px);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* loading */
+#loader {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: #0c0b09; transition: opacity .8s ease;
+}
+#loader.done { opacity: 0; pointer-events: none; }
+#loader .l-title { font-family:'Cormorant Garamond',serif; font-size: 22px; letter-spacing:.4em; color: var(--gold); text-transform: uppercase; }
+#loader .bar { width: 180px; height: 1px; background: rgba(212,175,55,.2); overflow: hidden; }
+#loader .bar i { display: block; height: 100%; width: 40%; background: var(--gold); animation: loadSlide 1.1s ease-in-out infinite; }
+@keyframes loadSlide { 0% { transform: translateX(-100%);} 100% { transform: translateX(500%);} }
+
+/* vignette + film grain for cinematic finish */
+#vignette { position: fixed; inset: 0; z-index: 10; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%); }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+<div id="vignette"></div>
+
+<!-- loading screen -->
+<div id="loader">
+  <div class="l-title">Collector's Edition</div>
+  <div class="bar"><i></i></div>
+</div>
+
+<!-- ================= HOME / MENU ================= -->
+<div class="overlay show" id="menu">
+  <div class="panel">
+    <div class="eyebrow">Bespoke Board Atelier</div>
+    <h1 class="title">TIC TAC TOE</h1>
+    <div class="eyebrow" style="margin-bottom:0; letter-spacing:.7em;">•&nbsp;&nbsp;COLLECTOR'S EDITION&nbsp;&nbsp;•</div>
+    <div class="title-rule"></div>
+    <div class="subtitle">Calacatta marble, brushed brass &amp; amber crystal</div>
+
+    <div class="mode-label">Select Opponent</div>
+    <div class="modes">
+      <button class="mode-btn sel" id="modePVP">
+        <span class="mode-name">Player vs Player</span>
+        <span class="mode-desc">Pass &amp; play on one board</span>
+      </button>
+      <button class="mode-btn" id="modeAI">
+        <span class="mode-name">Player vs AI</span>
+        <span class="mode-desc">Adaptive machine opponent</span>
+      </button>
+    </div>
+
+    <div id="diffRow">
+      <div class="mode-label">AI Difficulty</div>
+      <div class="pills">
+        <button class="pill" data-diff="easy">Easy</button>
+        <button class="pill sel" data-diff="medium">Medium</button>
+        <button class="pill" data-diff="expert">Expert</button>
+      </div>
+    </div>
+
+    <button class="cta" id="startBtn">Start Game</button>
+  </div>
+</div>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div class="hud-top">
+    <div id="turnPreview"></div>
+    <div class="turn-block">
+      <div class="turn-sub">Now Playing</div>
+      <div id="turnLabel">Player One</div>
+    </div>
+    <div class="scores">
+      <div class="score" id="scP1"><div class="s-name" id="nameP1">Player One</div><div class="s-val" id="valP1">0</div></div>
+      <div class="score"><div class="s-name">Ties</div><div class="s-val" id="valT">0</div></div>
+      <div class="score" id="scP2"><div class="s-name" id="nameP2">Player Two</div><div class="s-val" id="valP2">0</div></div>
+    </div>
+    <div class="hud-btns">
+      <button class="icon-btn" id="soundBtn" title="Toggle sound">
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="snd-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+      </button>
+      <button class="text-btn" id="resetBtn">New Game</button>
+      <button class="text-btn" id="menuBtn">Menu</button>
+    </div>
+  </div>
+  <div id="turnFlash"></div>
+</div>
+
+<!-- ================= GAME OVER ================= -->
+<div class="overlay" id="gameover">
+  <div class="panel">
+    <div class="eyebrow">The Board Has Spoken</div>
+    <h1 id="verdict">VICTORY</h1>
+    <div id="verdictSub">Player One claims the match</div>
+    <div id="winStats">
+      <div class="ws"><div class="n" id="wsP1">0</div><div class="l" id="wsN1">Player One</div></div>
+      <div class="ws"><div class="n" id="wsT">0</div><div class="l">Drawn</div></div>
+      <div class="ws"><div class="n" id="wsP2">0</div><div class="l" id="wsN2">Player Two</div></div>
+    </div>
+    <div class="row">
+      <button class="cta" style="font-size:17px; padding:13px 40px;" id="againBtn">Play Again</button>
+      <button class="ghost-btn" id="goMenuBtn">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Three.js via CDN (ES modules + importmap) -->
+<script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+/* ============================================================
+   TIC TAC TOE • COLLECTOR'S EDITION — game engine
+   Modules:
+     Audio      — synthesized WebAudio cues (no external files)
+     Materials  — procedural marble / brass / amber glass
+     Board      — slab, brass tray, 9 recessed slots
+     Pieces     — X (brushed brass) / O (amber crystal + brass core)
+     FX         — win beam, gold-dust particles, camera bob
+     AI         — minimax (expert) / semi-random strategies
+     Game       — state machine, turn flow, win/draw handling
+   ============================================================ */
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+/* ============================================================
+   MODULE: Audio — synthesized luxury cues
+   ============================================================ */
+const Audio = (() => {
+  let ctx = null, master = null, enabled = true;
+
+  function ensure() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain();
+      master.gain.value = 0.6;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  // short metallic transient: ringing partials + noise attack
+  function clink() {
+    if (!enabled) return; const c = ensure(), t = c.currentTime;
+    [[2350, .10, .18], [3120, .07, .12], [4400, .045, .07]].forEach(([f, dur, g]) => {
+      const o = c.createOscillator(), gn = c.createGain();
+      o.type = 'sine'; o.frequency.value = f * (0.98 + Math.random() * .04);
+      gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(gn).connect(master); o.start(t); o.stop(t + dur);
+    });
+    // noise "tick" attack
+    const len = c.sampleRate * .02, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 1.2;
+    const ng = c.createGain(); ng.gain.value = .5;
+    src.connect(bp).connect(ng).connect(master); src.start(t);
+  }
+
+  // soft warm chime for turn changes
+  function chime(pitch = 1) {
+    if (!enabled) return; const c = ensure(), t = c.currentTime;
+    [880, 1174.7].forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = f * pitch;
+      g.gain.setValueAtTime(0, t + i * .06);
+      g.gain.linearRampToValueAtTime(.12, t + i * .06 + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t + i * .06 + .9);
+      o.connect(g).connect(master); o.start(t + i * .06); o.stop(t + i * .06 + 1);
+    });
+  }
+
+  // brass fanfare for victory
+  function fanfare() {
+    if (!enabled) return; const c = ensure(), t0 = c.currentTime;
+    const notes = [[523.25, 0], [659.25, .12], [783.99, .24], [1046.5, .38], [783.99, .58], [1046.5, .72]];
+    notes.forEach(([f, dt]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      g.gain.setValueAtTime(0, t0 + dt);
+      g.gain.linearRampToValueAtTime(.11, t0 + dt + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + dt + .65);
+      o.connect(lp).connect(g).connect(master);
+      o.start(t0 + dt); o.stop(t0 + dt + .7);
+    });
+  }
+
+  // gentle UI tick
+  function ui() {
+    if (!enabled) return; const c = ensure(), t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1400, t);
+    o.frequency.exponentialRampToValueAtTime(900, t + .07);
+    g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+    o.connect(g).connect(master); o.start(t); o.stop(t + .1);
+  }
+
+  return {
+    clink, chime, fanfare, ui,
+    toggle() { enabled = !enabled; return enabled; },
+    get on() { return enabled; },
+    unlock: ensure
+  };
+})();
+
+/* ============================================================
+   MODULE: Materials — procedural luxury surfaces
+   ============================================================ */
+function makeMarbleTexture(size = 1024) {
+  // Paint a Calacatta-style surface: warm white with gold/grey veining
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#f2ecdf'; g.fillRect(0, 0, size, size);
+  // low-frequency warm blotches
+  for (let i = 0; i < 60; i++) {
+    const x = Math.random() * size, y = Math.random() * size, r = 60 + Math.random() * 180;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    const a = .015 + Math.random() * .03;
+    grad.addColorStop(0, `rgba(200,185,150,${a})`); grad.addColorStop(1, 'rgba(200,185,150,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  // veins: recursive wandering polylines, mostly gold-grey
+  function vein(x, y, ang, width, depth, hue) {
+    let px = x, py = y, a = ang;
+    g.strokeStyle = hue; g.lineCap = 'round';
+    const steps = 14 + Math.random() * 22;
+    for (let s = 0; s < steps; s++) {
+      const nx = px + Math.cos(a) * (8 + Math.random() * 16);
+      const ny = py + Math.sin(a) * (8 + Math.random() * 16);
+      g.lineWidth = Math.max(.5, width * (1 - s / steps));
+      g.globalAlpha = .25 + Math.random() * .4;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+      px = nx; py = ny;
+      a += (Math.random() - .5) * .9;
+      if (depth > 0 && s % 6 === 0 && Math.random() < .35)
+        vein(px, py, a + (Math.random() < .5 ? 1 : -1) * (0.6 + Math.random()), width * .45, depth - 1, hue);
+    }
+    g.globalAlpha = 1;
+  }
+  for (let i = 0; i < 16; i++)
+    vein(Math.random() * size, Math.random() * size, Math.random() * Math.PI * 2,
+      1.5 + Math.random() * 3.5, 1,
+      Math.random() < .6 ? 'rgba(190,168,110,0.55)' : 'rgba(120,118,112,0.5)');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeBrushedTexture(size = 512) {
+  // fine horizontal brushing lines for brass anisotropy illusion
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y++) {
+    const b = 190 + Math.random() * 60;
+    g.strokeStyle = `rgb(${b},${b},${b})`; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y + Math.random()); g.lineTo(size, y + Math.random()); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
+  return tex;
+}
+
+const Materials = {
+  marble: null, marbleSlot: null, brass: null, brassDark: null,
+  amber: null, ghostX: null, ghostO: null,
+  init() {
+    this.marble = new THREE.MeshPhysicalMaterial({
+      map: makeMarbleTexture(),
+      roughness: .28, metalness: 0,
+      clearcoat: .35, clearcoatRoughness: .3,
+      envMapIntensity: .9
+    });
+    this.marbleSlot = new THREE.MeshPhysicalMaterial({
+      color: 0xcfc6b4, roughness: .5, metalness: 0, envMapIntensity: .5
+    });
+    const brush = makeBrushedTexture();
+    this.brass = new THREE.MeshPhysicalMaterial({
+      color: 0xd4af37, metalness: 1, roughness: .32,
+      roughnessMap: brush, envMapIntensity: 1.5, clearcoat: .4, clearcoatRoughness: .25
+    });
+    this.brassDark = new THREE.MeshPhysicalMaterial({
+      color: 0x6b5a2a, metalness: 1, roughness: .5, envMapIntensity: .8
+    });
+    // amber crystal: physical transmission (frosted)
+    this.amber = new THREE.MeshPhysicalMaterial({
+      color: 0xffb347, transmission: .92, thickness: 1.4,
+      roughness: .32, ior: 1.5, metalness: 0,
+      attenuationColor: new THREE.Color(0xd97a1e), attenuationDistance: 2.2,
+      transparent: true, envMapIntensity: 1.2, clearcoat: .6
+    });
+    // dark recessed socket (contrast against marble + brass frames)
+    this.socket = new THREE.MeshStandardMaterial({
+      color: 0x241c12, roughness: .8, metalness: .15, envMapIntensity: .4
+    });
+    // ghost (holographic hover) materials
+    this.ghostX = new THREE.MeshBasicMaterial({ color: 0xf3e5ab, transparent: true, opacity: .3, depthWrite: false });
+    this.ghostO = new THREE.MeshBasicMaterial({ color: 0xffc76e, transparent: true, opacity: .3, depthWrite: false });
+  }
+};
+
+/* ============================================================
+   MODULE: Scene / Renderer / Camera / Lighting / Post
+   ============================================================ */
+const CELL = 1.16;            // world units between cell centers
+const SLOT_SIZE = 1.0;        // visible slot width
+const DROP_HEIGHT = 4.2;      // piece spawn height
+
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0a08);
+scene.fog = new THREE.Fog(0x0b0a08, 14, 30);
+
+const camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
+const camBase = new THREE.Vector3(0, 6.4, 8.2);
+camera.position.copy(camBase);
+camera.lookAt(0, 0, 0);
+
+// warm cinematic studio rig
+function buildLights() {
+  scene.add(new THREE.AmbientLight(0xffe9c4, .32));
+
+  const key = new THREE.DirectionalLight(0xffdca8, 2.4);
+  key.position.set(4.5, 9, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = key.shadow.camera.bottom = -7;
+  key.shadow.camera.right = key.shadow.camera.top = 7;
+  key.shadow.camera.far = 25;
+  key.shadow.bias = -0.0004;
+  key.shadow.radius = 4;
+  scene.add(key);
+
+  const rim = new THREE.DirectionalLight(0xc9a961, 1.1);
+  rim.position.set(-6, 5, -6);
+  scene.add(rim);
+
+  const fill = new THREE.SpotLight(0xfff2d9, 30, 30, .5, .6);
+  fill.position.set(0, 10, 2);
+  fill.target.position.set(0, 0, 0);
+  scene.add(fill, fill.target);
+
+  // two warm accent points for brass sparkle
+  const p1 = new THREE.PointLight(0xd4af37, 8, 12); p1.position.set(-4, 3, 3); scene.add(p1);
+  const p2 = new THREE.PointLight(0xff9a3d, 5, 12); p2.position.set(4.5, 2.5, -2.5); scene.add(p2);
+
+  // ground: dark reflective plane to catch contact shadow
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(16, 64),
+    new THREE.MeshStandardMaterial({ color: 0x131110, roughness: .85, metalness: .1 })
+  );
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.06;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+// environment map: simple procedural room (grayscale gradient PMREM)
+let envTex = null;
+function buildEnv() {
+  const envScene = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(50, 16, 16);
+  const mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+  const cvs = document.createElement('canvas'); cvs.width = 256; cvs.height = 128;
+  const g = cvs.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#8c7a55'); grad.addColorStop(.5, '#3a3226'); grad.addColorStop(1, '#141210');
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 128);
+  // a couple of "softbox" highlights
+  g.fillStyle = 'rgba(255,240,200,.9)'; g.fillRect(40, 30, 40, 18);
+  g.fillStyle = 'rgba(255,210,150,.7)'; g.fillRect(170, 24, 30, 14);
+  const tex = new THREE.CanvasTexture(cvs); tex.colorSpace = THREE.SRGBColorSpace;
+  mat.map = tex; envScene.add(new THREE.Mesh(geo, mat));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  envTex = pmrem.fromScene(envScene, .04).texture;
+  scene.environment = envTex;
+  pmrem.dispose();
+}
+
+// post: bloom
+let composer = null;
+function buildPost() {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .55, .8, .82);
+  composer.addPass(bloom);
+}
+
+/* ============================================================
+   MODULE: Board — slab, tray, slots
+   ============================================================ */
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+const slots = [];          // { mesh, index, x, z, filled }
+const cellWorld = [];      // world XZ per index for beams/pieces
+
+function chamferedBox(w, h, d, ch) {
+  // Rounded-rectangle profile extruded with a bevel, so every edge carries a chamfer.
+  const s = new THREE.Shape();
+  const r = ch;
+  const x = -w / 2, y = -d / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+  s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: h - ch * 2, bevelEnabled: true, bevelThickness: ch, bevelSize: ch, bevelSegments: 3 });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, -(h - ch * 2) / 2 + 0, 0);
+  return geo;
+}
+
+function buildBoard() {
+  // slab
+  const slab = new THREE.Mesh(chamferedBox(5.0, .55, 5.0, .12), Materials.marble);
+  slab.position.y = -0.28;
+  slab.castShadow = slab.receiveShadow = true;
+  boardGroup.add(slab);
+
+  // brass tray frame: 4 rails around the slab edge
+  const railH = .34, railT = .22, half = 5.0 / 2;
+  const railGeoH = new THREE.BoxGeometry(5.0 + railT * 2, railH, railT);
+  const railGeoV = new THREE.BoxGeometry(railT, railH, 5.0);
+  [[0, .28, -half - railT / 2, railGeoH], [0, .28, half + railT / 2, railGeoH],
+   [-half - railT / 2, .28, 0, railGeoV], [half + railT / 2, .28, 0, railGeoV]]
+    .forEach(([x, y, z, g]) => {
+      const m = new THREE.Mesh(g, Materials.brass);
+      m.position.set(x, y, z); m.castShadow = m.receiveShadow = true;
+      boardGroup.add(m);
+    });
+  // corner finials
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const fin = new THREE.Mesh(new THREE.SphereGeometry(.16, 24, 16), Materials.brass);
+    fin.position.set(sx * (half + railT / 2), .55, sz * (half + railT / 2));
+    fin.castShadow = true; boardGroup.add(fin);
+  }
+
+  // 9 recessed slots with raised chamfered brass frames
+  // frames are 1.12 wide at 1.16 spacing -> a 0.04 marble gap runs
+  // between every frame, reading as a crisp 3x3 grid
+  for (let i = 0; i < 9; i++) {
+    const row = Math.floor(i / 3), col = i % 3;
+    const x = (col - 1) * CELL, z = (row - 1) * CELL;
+    cellWorld[i] = { x, z };
+
+    // raised brass frame around each cell: a RING of four bars, so the
+    // recessed socket shows through the middle
+    const barW = .09, outer = 1.12, fh = .18, inPos = outer / 2 - barW / 2;
+    const frameMat = Materials.brass;
+    const mkBar = (w, d, px, pz) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, fh, d), frameMat);
+      m.position.set(x + px, .08, z + pz);
+      m.castShadow = m.receiveShadow = true;
+      boardGroup.add(m);
+    };
+    mkBar(outer, barW, 0, -inPos);           // front
+    mkBar(outer, barW, 0,  inPos);           // back
+    mkBar(barW, outer - 2 * barW, -inPos, 0); // left
+    mkBar(barW, outer - 2 * barW,  inPos, 0); // right
+
+    // dark recessed socket inside the frame (visible "hole")
+    const socket = new THREE.Mesh(
+      new THREE.BoxGeometry(SLOT_SIZE - .12, .16, SLOT_SIZE - .12),
+      Materials.socket
+    );
+    socket.position.set(x, 0, z);
+    socket.receiveShadow = true;
+    boardGroup.add(socket);
+
+    // invisible picking volume (generous hit area, sits over the slot)
+    // opacity-0 rather than visible:false so raycasting always registers
+    const pick = new THREE.Mesh(
+      new THREE.BoxGeometry(SLOT_SIZE + .12, .5, SLOT_SIZE + .12),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false })
+    );
+    pick.renderOrder = -1;
+    pick.position.set(x, .1, z);
+    pick.userData.slotIndex = i;
+    boardGroup.add(pick);
+
+    slots.push({ index: i, x, z, pick, filled: false, piece: null });
+  }
+}
+
+/* ============================================================
+   MODULE: Pieces
+   ============================================================ */
+function buildX() {
+  // faceted brushed-brass X from two beveled crossing bars
+  const grp = new THREE.Group();
+  const bar = chamferedBox(1.02, .2, .34, .045);
+  for (const rot of [Math.PI / 4, -Math.PI / 4]) {
+    const m = new THREE.Mesh(bar, Materials.brass);
+    m.rotation.y = rot;
+    m.castShadow = m.receiveShadow = true;
+    grp.add(m);
+  }
+  // central gem stud
+  const stud = new THREE.Mesh(new THREE.OctahedronGeometry(.1), Materials.brassDark);
+  stud.position.y = .12; stud.castShadow = true; grp.add(stud);
+  return grp;
+}
+
+function buildO() {
+  // chunky amber torus + polished brass inner rim
+  const grp = new THREE.Group();
+  const torus = new THREE.Mesh(new THREE.TorusGeometry(.36, .15, 28, 48), Materials.amber);
+  torus.rotation.x = -Math.PI / 2;
+  torus.castShadow = true;
+  grp.add(torus);
+  const core = new THREE.Mesh(new THREE.TorusGeometry(.23, .04, 16, 40), Materials.brass);
+  core.rotation.x = -Math.PI / 2; core.position.y = .02; core.castShadow = true;
+  grp.add(core);
+  return grp;
+}
+
+const PieceFactory = { X: buildX, O: buildO, ghosts: {} };
+
+function ghostPiece(type) {
+  if (!PieceFactory.ghosts[type]) {
+    const g = type === 'X' ? buildX() : buildO();
+    g.traverse(o => { if (o.isMesh) { o.material = type === 'X' ? Materials.ghostX : Materials.ghostO; o.castShadow = false; } });
+    g.visible = false;
+    PieceFactory.ghosts[type] = g;
+    boardGroup.add(g);
+  }
+  return PieceFactory.ghosts[type];
+}
+
+/* ============================================================
+   MODULE: FX — win beam, gold dust, camera bob
+   ============================================================ */
+const FX = (() => {
+  let beam = null, dust = null, dustVel = [], bob = 0, bobT = 0;
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0 });
+
+  function clearBeam() { if (beam) { beamGroup.clear(); beam = null; } }
+  const beamGroup = new THREE.Group(); scene.add(beamGroup);
+
+  function showWinBeam(a, b) {
+    clearBeam();
+    const pa = new THREE.Vector3(cellWorld[a].x, .28, cellWorld[a].z);
+    const pb = new THREE.Vector3(cellWorld[b].x, .28, cellWorld[b].z);
+    const len = pa.distanceTo(pb);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, len + .55, 20), beamMat);
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, len + .55, 20), glowMat);
+    [core, glow].forEach(m => {
+      m.position.copy(pa).add(pb).multiplyScalar(.5);
+      m.lookAt(pb); m.rotateX(Math.PI / 2);
+      beamGroup.add(m);
+    });
+    beam = { core, glow, t: 0 };
+  }
+
+  function spawnDust() {
+    const N = 700, pos = new Float32Array(N * 3);
+    dustVel = [];
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (Math.random() - .5) * 8;
+      pos[i * 3 + 1] = 1.5 + Math.random() * 5;
+      pos[i * 3 + 2] = (Math.random() - .5) * 8;
+      dustVel.push({ vy: -(.35 + Math.random() * .8), vx: (Math.random() - .5) * .4, ph: Math.random() * 7 });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    if (dust) { dust.geometry.dispose(); scene.remove(dust); }
+    dust = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0xf3d878, size: .055, transparent: true, opacity: .95,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    scene.add(dust);
+  }
+  function clearDust() { if (dust) { dust.geometry.dispose(); scene.remove(dust); dust = null; } }
+
+  function triggerBob() { bobT = 1; }
+
+  function update(dt, t) {
+    // beam pulse
+    if (beam) {
+      beam.t += dt;
+      const k = Math.min(1, beam.t / .5);
+      beamMat.opacity = k * (.75 + Math.sin(t * 6) * .2);
+      glowMat.opacity = k * (.35 + Math.sin(t * 6) * .12);
+    }
+    // gold dust fall + sparkle drift
+    if (dust) {
+      const p = dust.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const v = dustVel[i];
+        p.array[i * 3]     += (v.vx + Math.sin(t * 2 + v.ph) * .12) * dt;
+        p.array[i * 3 + 1] += v.vy * dt;
+        p.array[i * 3 + 2] += Math.cos(t * 2 + v.ph) * .12 * dt;
+        if (p.array[i * 3 + 1] < -1) p.array[i * 3 + 1] = 6.5;
+      }
+      p.needsUpdate = true;
+    }
+    // camera settle bob (after piece lands / turn change)
+    if (bobT > 0) { bobT = Math.max(0, bobT - dt * 1.4); bob = Math.sin(bobT * Math.PI) * .12; }
+    else bob = 0;
+  }
+
+  function reset() { clearBeam(); clearDust(); }
+
+  return { showWinBeam, spawnDust, clearDust, triggerBob, update, reset, get bob() { return bob; } };
+})();
+
+/* ============================================================
+   MODULE: Anim — piece drop physics + easing
+   ============================================================ */
+const Anim = (() => {
+  const active = [];
+  function drop(mesh, targetY, onLand) {
+    active.push({ mesh, y: DROP_HEIGHT, targetY, vy: 0, landed: false, onLand, squash: 0, t: 0 });
+  }
+  function update(dt) {
+    for (let i = active.length - 1; i >= 0; i--) {
+      const a = active[i];
+      if (!a.landed) {
+        a.vy += 26 * dt;                    // gravity
+        a.y -= a.vy * dt;
+        if (a.y <= a.targetY) {            // impact
+          a.y = a.targetY; a.landed = true; a.squash = 1;
+          Audio.clink(); FX.triggerBob();
+          if (a.onLand) a.onLand();
+        }
+      } else {
+        a.t += dt;
+        // damped settle: tiny overshoot bounce then rest
+        const settle = Math.exp(-9 * a.t) * Math.sin(a.t * 26) * .1;
+        a.mesh.position.y = a.targetY + Math.max(0, settle);
+        // squash-stretch on impact
+        const q = Math.exp(-10 * a.t);
+        a.mesh.scale.set(1 + q * .12, 1 - q * .16, 1 + q * .12);
+        if (a.t > .8) { a.mesh.position.y = a.targetY; a.mesh.scale.set(1, 1, 1); active.splice(i, 1); }
+      }
+      if (!a.landed) a.mesh.position.y = a.y;
+    }
+  }
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  function clear() { active.length = 0; }
+  return { drop, update, ease, clear };
+})();
+
+/* ============================================================
+   MODULE: AI
+   ============================================================ */
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function winnerOf(b) {
+  for (const [a, c, d] of LINES) if (b[a] && b[a] === b[c] && b[a] === b[d]) return { p: b[a], line: [a, c, d] };
+  return b.every(v => v) ? { p: 'draw' } : null;
+}
+
+const AI = (() => {
+  function empties(b) { const r = []; b.forEach((v, i) => { if (!v) r.push(i); }); return r; }
+
+  // full minimax with alpha-beta; AI is 'O', human 'X'
+  function minimax(b, turn, depth, alpha, beta) {
+    const w = winnerOf(b);
+    if (w) {
+      if (w.p === 'O') return 10 - depth;
+      if (w.p === 'X') return depth - 10;
+      return 0;
+    }
+    const moves = empties(b);
+    if (turn === 'O') {
+      let best = -Infinity;
+      for (const m of moves) {
+        b[m] = 'O';
+        const v = minimax(b, 'X', depth + 1, alpha, beta);
+        b[m] = '';
+        best = Math.max(best, v); alpha = Math.max(alpha, v);
+        if (beta <= alpha) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (const m of moves) {
+        b[m] = 'X';
+        const v = minimax(b, 'O', depth + 1, alpha, beta);
+        b[m] = '';
+        best = Math.min(best, v); beta = Math.min(beta, v);
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+  }
+
+  function bestMove(b) {
+    let best = -Infinity, move = empties(b)[0];
+    for (const m of empties(b)) {
+      b[m] = 'O';
+      const v = minimax(b, 'X', 0, -Infinity, Infinity);
+      b[m] = '';
+      if (v > best) { best = v; move = m; }
+    }
+    return move;
+  }
+
+  // medium: take immediate win, block immediate loss, else heuristic-random
+  function medium(b) {
+    const es = empties(b);
+    for (const m of es) { b[m] = 'O'; const w = winnerOf(b); b[m] = ''; if (w && w.p === 'O') return m; }
+    for (const m of es) { b[m] = 'X'; const w = winnerOf(b); b[m] = ''; if (w && w.p === 'X') return m; }
+    if (!b[4] && Math.random() < .7) return 4;
+    return es[Math.floor(Math.random() * es.length)];
+  }
+
+  return {
+    move(board, diff) {
+      const es = empties(board);
+      if (!es.length) return -1;
+      if (diff === 'easy') return es[Math.floor(Math.random() * es.length)];
+      if (diff === 'medium') return medium(board.slice());
+      return bestMove(board.slice());
+    }
+  };
+})();
+
+/* ============================================================
+   MODULE: Game — state machine
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const UI = {
+  menu: $('menu'), hud: $('hud'), gameover: $('gameover'),
+  toast: $('toast'), turnLabel: $('turnLabel'), turnFlash: $('turnFlash'),
+  valP1: $('valP1'), valP2: $('valP2'), valT: $('valT'),
+  nameP1: $('nameP1'), nameP2: $('nameP2'), scP1: $('scP1'), scP2: $('scP2'),
+  diffRow: $('diffRow'), verdict: $('verdict'), verdictSub: $('verdictSub')
+};
+
+const Game = {
+  state: 'menu',            // menu | playing | over
+  mode: 'pvp',              // pvp | ai
+  diff: 'medium',
+  board: Array(9).fill(''),
+  turn: 'X',
+  busy: false,              // animation/AI lock
+  score: { X: 0, O: 0, T: 0 },
+  hoverSlot: -1,
+  aiTimer: null,
+
+  names() { return this.mode === 'ai' ? ['You', 'The Machine'] : ['Player One', 'Player Two']; },
+  nameOf(p) { return this.mode === 'ai' ? (p === 'X' ? 'You' : 'The Machine') : (p === 'X' ? 'Player One' : 'Player Two'); },
+
+  start() {
+    clearTimeout(this.aiTimer);
+    Anim.clear();
+    this.board = Array(9).fill('');
+    this.turn = 'X'; this.busy = false; this.hoverSlot = -1;
+    slots.forEach(s => { s.filled = false;
+      if (s.piece) { boardGroup.remove(s.piece); s.piece = null; } });
+    ghostPiece('X').visible = ghostPiece('O').visible = false;
+    FX.reset();
+    const [n1, n2] = this.names();
+    UI.nameP1.textContent = n1; UI.nameP2.textContent = n2;
+    $('wsN1').textContent = n1; $('wsN2').textContent = n2;
+    this.refreshHUD();
+    UI.menu.classList.remove('show');
+    UI.gameover.classList.remove('show');
+    UI.hud.classList.add('show');
+    this.state = 'playing';
+    this.flashTurn();
+  },
+
+  toMenu() {
+    this.state = 'menu';
+    clearTimeout(this.aiTimer);
+    UI.hud.classList.remove('show');
+    UI.gameover.classList.remove('show');
+    UI.menu.classList.add('show');
+    FX.reset();
+  },
+
+  refreshHUD() {
+    UI.valP1.textContent = this.score.X;
+    UI.valP2.textContent = this.score.O;
+    UI.valT.textContent = this.score.T;
+    UI.turnLabel.textContent = this.nameOf(this.turn);
+    UI.scP1.classList.toggle('active', this.turn === 'X');
+    UI.scP2.classList.toggle('active', this.turn === 'O');
+    Preview.set(this.turn);
+  },
+
+  flashTurn() {
+    const f = UI.turnFlash;
+    f.textContent = this.nameOf(this.turn) + (this.turn === 'X' ? ' — X' : ' — O');
+    f.classList.add('show');
+    Audio.chime(this.turn === 'X' ? 1 : 1.19);
+    setTimeout(() => f.classList.remove('show'), 1500);
+  },
+
+  place(i) {
+    if (this.state !== 'playing' || this.busy || this.board[i]) return;
+    this.board[i] = this.turn;
+    slots[i].filled = true;
+    const grp = PieceFactory[this.turn]();
+    grp.position.set(cellWorld[i].x, DROP_HEIGHT, cellWorld[i].z);
+    grp.rotation.y = (Math.random() - .5) * .35;
+    boardGroup.add(grp);
+    slots[i].piece = grp;
+    ghostPiece(this.turn).visible = false;
+
+    this.busy = true;
+    const nextTurn = this.turn;
+    // rest height per piece type: O's torus is thicker than X's bars
+    const restY = this.turn === 'O' ? .23 : .18;
+    Anim.drop(grp, restY, () => {
+      this.busy = false;
+      this.afterMove(i, nextTurn);
+    });
+  },
+
+  afterMove(i, who) {
+    const w = winnerOf(this.board);
+    if (w) return this.endGame(w);
+    // turn transition
+    if (this.mode === 'ai' && who === 'X') {
+      // hand over to the machine: update HUD, then let it "think"
+      this.turn = 'O';
+      this.refreshHUD();
+      this.flashTurn();
+      this.busy = true;
+      this.aiTimer = setTimeout(() => {
+        const m = AI.move(this.board, this.diff);
+        this.busy = false;
+        if (m >= 0) this.place(m);
+      }, 620 + Math.random() * 500);
+    } else {
+      this.turn = who === 'X' ? 'O' : 'X';
+      this.refreshHUD();
+      this.flashTurn();
+    }
+  },
+
+  endGame(w) {
+    this.state = 'over';
+    if (w.p === 'draw') {
+      this.score.T++;
+      Audio.chime(.8);
+      setTimeout(() => this.showOver('DRAW', 'An exquisite stalemate'), 700);
+    } else {
+      this.score[w.p]++;
+      if (w.line) FX.showWinBeam(w.line[0], w.line[2]);
+      FX.spawnDust();
+      Audio.fanfare();
+      const sub = `${this.nameOf(w.p)} claims the match${this.mode === 'ai' && w.p === 'O' ? ' — the machine prevails' : ''}`;
+      setTimeout(() => this.showOver('VICTORY', sub), 1400);
+    }
+    this.refreshHUD();
+  },
+
+  showOver(verdict, sub) {
+    $('wsP1').textContent = this.score.X;
+    $('wsP2').textContent = this.score.O;
+    $('wsT').textContent = this.score.T;
+    UI.verdict.textContent = verdict;
+    UI.verdictSub.textContent = sub;
+    UI.gameover.classList.add('show');
+  },
+
+  toast(msg) {
+    UI.toast.textContent = msg; UI.toast.classList.add('show');
+    clearTimeout(this._tt);
+    this._tt = setTimeout(() => UI.toast.classList.remove('show'), 1600);
+  }
+};
+
+/* ============================================================
+   MODULE: Preview — mini rotating 3D turn indicator
+   ============================================================ */
+const Preview = (() => {
+  const holder = $('turnPreview');
+  const rend = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  rend.setSize(44, 44); rend.setPixelRatio(Math.min(devicePixelRatio, 2));
+  holder.appendChild(rend.domElement);
+  const sc = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(35, 1, .1, 10);
+  cam.position.set(0, 1.6, 2.6); cam.lookAt(0, 0, 0);
+  sc.add(new THREE.AmbientLight(0xffe9c4, 1.4));
+  const d = new THREE.DirectionalLight(0xffdca8, 2.5); d.position.set(2, 3, 2); sc.add(d);
+  let cur = null;
+  function set(type) {
+    if (cur) sc.remove(cur);
+    cur = PieceFactory[type]();
+    // clone materials issue: pieces share materials — fine, mini just shows them
+    cur.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    sc.add(cur);
+  }
+  function setEnv(t) { sc.environment = t; }
+  function update(t) {
+    if (cur) { cur.rotation.y = t * 1.2; }
+    rend.render(sc, cam);
+  }
+  return { set, setEnv, update };
+})();
+
+/* ============================================================
+   Input — raycast hover ghost + click placement (mouse & touch)
+   ============================================================ */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+// NOTE: resolved lazily — the board is only built during boot, after this
+// module-level code runs, so we must NOT capture slots.map() here.
+let pickMeshes = [];
+function refreshPickMeshes() { pickMeshes = slots.map(s => s.pick); }
+
+function pointerFromEvent(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  pointer.x = ((cx - r.left) / r.width) * 2 - 1;
+  pointer.y = -((cy - r.top) / r.height) * 2 + 1;
+}
+
+function slotUnder() {
+  if (pickMeshes.length !== slots.length) refreshPickMeshes();
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(pickMeshes, false)[0];
+  return hit ? hit.object.userData.slotIndex : -1;
+}
+
+function updateHover() {
+  if (Game.state !== 'playing' || Game.busy || (Game.mode === 'ai' && Game.turn === 'O')) {
+    Object.values(PieceFactory.ghosts).forEach(g => g.visible = false);
+    return;
+  }
+  const i = slotUnder();
+  if (i !== Game.hoverSlot) {
+    Object.values(PieceFactory.ghosts).forEach(g => g.visible = false);
+    Game.hoverSlot = i;
+    if (i >= 0 && !slots[i].filled) {
+      const g = ghostPiece(Game.turn);
+      g.position.set(cellWorld[i].x, .38 + Math.sin(clock.elapsedTime * 2.4) * 0.04, cellWorld[i].z);
+      g.visible = true;
+    }
+  } else if (i >= 0 && !slots[i].filled) {
+    const g = ghostPiece(Game.turn);
+    g.position.set(cellWorld[i].x, .38 + Math.sin(clock.elapsedTime * 2.4) * 0.04, cellWorld[i].z);
+  }
+}
+
+canvas.addEventListener('pointermove', e => { pointerFromEvent(e); updateHover(); });
+canvas.addEventListener('pointerdown', e => {
+  pointerFromEvent(e);
+  const i = slotUnder();
+  if (i >= 0 && !slots[i].filled) Game.place(i);
+});
+// touch: recompute hover after tap for mobile ghost feedback
+canvas.addEventListener('touchstart', e => { pointerFromEvent(e); }, { passive: true });
+
+// camera parallax on mouse move
+let parallax = { x: 0, y: 0 };
+window.addEventListener('pointermove', e => {
+  parallax.x = (e.clientX / innerWidth - .5) * 2;
+  parallax.y = (e.clientY / innerHeight - .5) * 2;
+});
+
+/* ============================================================
+   UI wiring
+   ============================================================ */
+$('modePVP').onclick = () => { Game.mode = 'pvp'; $('modePVP').classList.add('sel'); $('modeAI').classList.remove('sel'); UI.diffRow.classList.remove('visible'); Audio.ui(); };
+$('modeAI').onclick  = () => { Game.mode = 'ai';  $('modeAI').classList.add('sel'); $('modePVP').classList.remove('sel'); UI.diffRow.classList.add('visible'); Audio.ui(); };
+document.querySelectorAll('.pill').forEach(p => p.onclick = () => {
+  document.querySelectorAll('.pill').forEach(q => q.classList.remove('sel'));
+  p.classList.add('sel'); Game.diff = p.dataset.diff; Audio.ui();
+});
+$('startBtn').onclick = () => { Audio.unlock(); Audio.ui(); Game.start(); };
+$('resetBtn').onclick = () => { Audio.ui(); Game.start(); Game.toast('A fresh board is laid'); };
+$('menuBtn').onclick = () => { Audio.ui(); Game.toMenu(); };
+$('againBtn').onclick = () => { Audio.ui(); Game.start(); };
+$('goMenuBtn').onclick = () => { Audio.ui(); Game.toMenu(); };
+$('soundBtn').onclick = function () {
+  const on = Audio.toggle();
+  this.style.opacity = on ? 1 : .45;
+  this.querySelectorAll('.snd-wave').forEach(w => w.style.display = on ? '' : 'none');
+  if (on) Audio.ui();
+};
+
+/* ============================================================
+   Boot + render loop
+   ============================================================ */
+Materials.init();
+buildEnv();
+Preview.setEnv(envTex);
+buildLights();
+buildBoard();
+buildPost();
+Preview.set('X');
+
+const clock = new THREE.Clock();
+let introT = 0;
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h;
+  // pull camera back on narrow (portrait) screens so board always fits
+  const dist = w / h < 1 ? 1.35 : 1;
+  camBase.set(0, 6.4 * dist, 8.2 * dist);
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), .05);
+  const t = clock.elapsedTime;
+
+  // intro: camera glides down from above on first load
+  if (introT < 1) {
+    introT = Math.min(1, introT + dt * .5);
+    const k = Anim.ease(introT);
+    camera.position.set(0, THREE.MathUtils.lerp(16, camBase.y, k), THREE.MathUtils.lerp(2, camBase.z, k));
+  } else {
+    // gentle breathing + mouse parallax + settle bob
+    camera.position.x += ((parallax.x * .9) - camera.position.x) * dt * 3;
+    camera.position.y += ((camBase.y - parallax.y * .5 + Math.sin(t * .6) * .08 + FX.bob) - camera.position.y) * dt * 3;
+    camera.position.z += ((camBase.z + Math.cos(t * .6) * .05) - camera.position.z) * dt * 3;
+  }
+  camera.lookAt(0, -.1, 0);
+
+  // board idle: barely perceptible presence
+  boardGroup.rotation.y = Math.sin(t * .25) * .02;
+
+  updateHover();
+  Anim.update(dt);
+  FX.update(dt, t);
+  Preview.update(t);
+
+  composer.render();
+}
+
+tick();
+
+// dismiss loader once first frames are in
+setTimeout(() => document.getElementById('loader').classList.add('done'), 600);
+</script>
+</body>
+</html>
